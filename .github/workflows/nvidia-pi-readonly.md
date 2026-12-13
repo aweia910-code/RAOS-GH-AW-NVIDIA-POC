@@ -71,7 +71,7 @@ max-ai-credits: 5
 You are executing a tightly bounded compatibility test. The repository contains only synthetic data.
 
 1. Use the native `read` tool exactly once to read `fixtures/sample.md`.
-2. Do not use shell, command execution, edit, write, network, MCP, or any other tool.
+2. Do not use shell, command execution, edit, write, network, GitHub repository MCP tools, or any other tool beyond the explicitly permitted native read and terminal noop safe-output.
 3. Do not guess or infer the fixture values before reading the file.
 4. After the read succeeds, record the exact values in this format:
 
