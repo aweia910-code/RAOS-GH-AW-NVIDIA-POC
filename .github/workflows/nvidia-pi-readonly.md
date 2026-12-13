@@ -39,7 +39,12 @@ network:
   allowed: [defaults, integrate.api.nvidia.com]
 
 tools:
-  github: false
+  github:
+    mode: local
+    toolsets: []
+    allowed: []
+    read-only: true
+    github-token: ${{ secrets.GITHUB_TOKEN }}
   bash: false
   edit: false
   cli-proxy: false
