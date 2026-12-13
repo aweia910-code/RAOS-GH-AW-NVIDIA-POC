@@ -1,0 +1,44 @@
+name: Stage compiled GH-AW lock artifact (one-time retry)
+on:
+  push:
+    branches:
+      - poc/readonly-safety-hardening-20261213
+
+permissions: {}
+
+jobs:
+  stage-lock:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout isolated POC branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the exact Run #6 compiler artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gh-aw-nvidia-poc-compiled-lock
+          run-id: 49116675696
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: .staging-lock
+
+      - name: Verify and commit the exact generated lock; remove this helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          lock=".staging-lock/nvidia-pi-readonly.lock.yml"
+          target=".github/workflows/nvidia-pi-readonly.lock.yml"
+          test -s "$lock"
+          actual="$(sha256sum "$lock" | awk '{print $1}')"
+          expected="e33eccecd4d54dfca638ceada8c74b639cddb28d0548857c34ffaa604de452d2"
+          test "$actual" = "$expected"
+          install -D "$lock" "$target"
+          rm -rf .staging-lock
+          git rm -- .github/workflows/stage-compiled-lock-artifact.yml
+          git add -f "$target"
+          git diff --cached --name-only | grep -Fx "$target"
+          git diff --cached --name-only | grep -Fx ".github/workflows/stage-compiled-lock-artifact.yml"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Add verified GH-AW NVIDIA compiled lock"
+          git push origin HEAD:refs/heads/poc/readonly-safety-hardening-20261213
