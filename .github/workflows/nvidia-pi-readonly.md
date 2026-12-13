@@ -55,7 +55,9 @@ safe-outputs:
   create-issue: false
   report-issues: false
   report-failure-as-issue: false
-  noop: true
+  noop:
+    max: 1
+    report-as-issue: false
   report-missing-tool: false
   report-missing-data: false
   report-incomplete: false
