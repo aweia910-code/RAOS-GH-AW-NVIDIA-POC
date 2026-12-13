@@ -42,7 +42,9 @@ tools:
   github:
     mode: local
     toolsets: [repos]
-    allowed: []
+    allowed: [get_file_contents]
+    allowed-repos: current
+    min-integrity: approved
     read-only: true
     github-token: ${{ secrets.GITHUB_TOKEN }}
   bash: false
