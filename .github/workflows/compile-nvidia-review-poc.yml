@@ -1,0 +1,41 @@
+name: Compile GH-AW NVIDIA Review POC
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout selected experiment branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Install pinned gh-aw compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh --version
+          gh extension install github/gh-aw --pin v1.4.8
+          gh extension list
+
+      - name: Compile the synthetic review workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh aw compile
+          test -s .github/workflows/nvidia-review-readonly.lock.yml
+          sha256sum .github/workflows/nvidia-review-readonly.lock.yml
+
+      - name: Upload compiled lock file for independent review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gh-aw-nvidia-review-compiled-lock
+          path: .github/workflows/nvidia-review-readonly.lock.yml
+          if-no-files-found: error
+          retention-days: 3
