@@ -4,14 +4,22 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  actions: write
 
 jobs:
   compile:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout POC source
+      - name: Guard exact experiment branch
+        env:
+          EXPECTED_BRANCH: experiment/read-only-review-step5-20261214
+        run: |
+          set -euo pipefail
+          test "${GITHUB_REF}" = "refs/heads/${EXPECTED_BRANCH}"
+
+      - name: Checkout selected POC branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Install pinned gh-aw compiler
@@ -23,7 +31,7 @@ jobs:
           gh extension install github/gh-aw --pin v1.4.8
           gh extension list
 
-      - name: Compile the Pi workflow
+      - name: Compile the synthetic review workflow
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -32,10 +40,73 @@ jobs:
           test -s .github/workflows/nvidia-pi-readonly.lock.yml
           sha256sum .github/workflows/nvidia-pi-readonly.lock.yml
 
-      - name: Upload compiled lock file for review
+      - name: Commit compiled lock and mirror to this experiment branch
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        env:
+          EXPECTED_BRANCH: experiment/read-only-review-step5-20261214
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const fs = require('fs');
+            const expectedBranch = process.env.EXPECTED_BRANCH;
+            if (context.ref !== `refs/heads/${expectedBranch}`) {
+              throw new Error(`Refusing write outside ${expectedBranch}: ${context.ref}`);
+            }
+            const paths = [
+              '.github/workflows/nvidia-pi-readonly.lock.yml',
+              'review-artifacts/nvidia-pi-readonly.lock.yml'
+            ];
+            for (const path of paths) {
+              const content = fs.readFileSync(path, 'utf8');
+              const current = await github.rest.repos.getContent({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                path,
+                ref: expectedBranch
+              });
+              if (Array.isArray(current.data) || !current.data.sha) {
+                throw new Error(`Expected an existing file at ${path}`);
+              }
+              const currentText = Buffer.from(current.data.content, 'base64').toString('utf8');
+              if (currentText === content) {
+                core.info(`No change required for ${path}`);
+                continue;
+              }
+              const result = await github.rest.repos.createOrUpdateFileContents({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                path,
+                message: `Compile isolated Step-5 review workflow: ${path}`,
+                content: Buffer.from(content, 'utf8').toString('base64'),
+                sha: current.data.sha,
+                branch: expectedBranch
+              });
+              core.info(`Updated ${path}; commit=${result.data.commit.sha}`);
+            }
+
+      - name: Upload compiled lock for independent verification
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gh-aw-nvidia-poc-compiled-lock
+          name: gh-aw-nvidia-review-compiled-lock
           path: .github/workflows/nvidia-pi-readonly.lock.yml
           if-no-files-found: error
           retention-days: 3
+
+      - name: Dispatch exactly one isolated Step-5 review run
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        env:
+          EXPECTED_BRANCH: experiment/read-only-review-step5-20261214
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const expectedBranch = process.env.EXPECTED_BRANCH;
+            if (context.ref !== `refs/heads/${expectedBranch}`) {
+              throw new Error(`Refusing dispatch outside ${expectedBranch}: ${context.ref}`);
+            }
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'nvidia-pi-readonly.lock.yml',
+              ref: expectedBranch
+            });
+            core.info(`Dispatched one read-only Step-5 review run on ${expectedBranch}`);
