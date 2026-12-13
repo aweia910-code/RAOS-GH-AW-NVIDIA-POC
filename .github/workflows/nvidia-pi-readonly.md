@@ -39,6 +39,7 @@ network:
   allowed: [defaults, integrate.api.nvidia.com]
 
 tools:
+  github: false
   bash: false
   edit: false
   cli-proxy: false
