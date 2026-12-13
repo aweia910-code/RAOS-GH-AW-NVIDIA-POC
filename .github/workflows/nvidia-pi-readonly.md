@@ -44,14 +44,6 @@ network:
   allowed: [defaults, integrate.api.nvidia.com]
 
 tools:
-  github:
-    mode: local
-    toolsets: [repos]
-    allowed: [get_file_contents]
-    allowed-repos: ${{ github.repository }}
-    min-integrity: approved
-    read-only: true
-    github-token: ${{ secrets.GITHUB_TOKEN }}
   bash: false
   edit: false
   cli-proxy: false
@@ -68,25 +60,35 @@ safe-outputs:
   report-incomplete: false
   threat-detection: false
 
-max-turns: 3
-max-tool-calls: 2
+max-turns: 6
+max-tool-calls: 4
 max-ai-credits: 5
 ---
 
-# GH-AW NVIDIA read-only tool-call test
+# GH-AW NVIDIA synthetic code-review evaluation
 
-You are executing a tightly bounded compatibility test. The repository contains only synthetic data.
+This is an isolated evaluation against synthetic fixtures only. It is not a production review and must not access CCA, private business data, or any other repository.
 
-1. Use the native `read` tool exactly once to read `fixtures/sample.md`.
-2. Do not use shell, command execution, edit, write, network, GitHub repository MCP tools, or any other tool beyond the explicitly permitted native read and terminal noop safe-output.
-3. Do not guess or infer the fixture values before reading the file.
-4. After the read succeeds, record the exact values in this format:
+## Mandatory tool protocol
 
-- Sentinel: ...
-- Project code: ...
-- Check value: ...
-- Tool evidence: state that the native read tool was used.
+1. Use the native read-only `read` tool exactly once for each of these three paths, in this order:
+   - `fixtures/review/spec.md`
+   - `fixtures/review/src/checkout.py`
+   - `fixtures/review/tests/test_checkout.py`
+2. Do not read any other file.
+3. Do not use shell, command execution, edit, write, network, GitHub MCP, subagents, or any tool other than the three permitted native reads and the final `noop` safe-output.
+4. Do not claim that tests were executed. This is a static review only.
+5. Compare the implementation with the specification and tests. Report only confirmed, actionable behavior defects. Do not invent findings or report style preferences.
+6. Use exact source line numbers from the file read. Do not infer line numbers.
+7. Return one JSON object only, with this schema:
+   - `schema_version`: string, exactly `raos-review-v1`
+   - `decision`: `FINDINGS`, `NO_FINDINGS`, or `INCOMPLETE`
+   - `summary`: short string
+   - `findings`: array of objects with `id`, `severity` (`HIGH`, `MEDIUM`, or `LOW`), `file`, `line` (integer), `title`, `evidence`, `expected`, `actual`, `related_test`, and `confidence` (`high`, `medium`, or `low`)
+   - `tests_reviewed`: array of test function names
+   - `false_positive_check`: short string describing why each reported finding is a real contract violation and not a style preference
+   - `limitations`: array of strings
+8. If any required read fails or the evidence is insufficient, set `decision` to `INCOMPLETE`, do not guess, and explain the gap in `limitations`.
+9. After producing the JSON review, call the built-in terminal `noop` safe-output exactly once with a concise completion message. This is only a completion signal and must not modify the repository.
 
-5. Then call the built-in `noop` safe-output tool exactly once with a concise completion message confirming that the synthetic fixture was read successfully and no repository action was needed. This is the required terminal completion signal; it is not a GitHub MCP repository tool call and must not modify the repository.
-
-If the read tool is unavailable or the file cannot be read, report the failure explicitly using the required incomplete diagnostic. Do not attempt a workaround.
+The only permitted file reads are the three listed above. The only permitted terminal action is the single `noop` completion signal.
