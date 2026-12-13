@@ -28,7 +28,12 @@ engine:
         "maxTokens": 4096
       },
       "mcp": {
-        "exposure": "hidden"
+        "exposure": "hidden",
+        "toolExposure": {
+          "safeoutputs": {
+            "noop": "direct"
+          }
+        }
       },
       "settings": {
         "defaultTools": ["read"]
