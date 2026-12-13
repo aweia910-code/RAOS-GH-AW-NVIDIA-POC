@@ -1,0 +1,42 @@
+name: Compile current callable GH-AW POC (one-time)
+on:
+  push:
+    branches:
+      - poc/readonly-safety-hardening-20261213
+
+permissions: {}
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout current isolated POC source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Install pinned gh-aw compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh --version
+          gh extension install github/gh-aw --pin v1.4.8
+
+      - name: Compile and fingerprint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh aw compile
+          test -s .github/workflows/nvidia-pi-readonly.lock.yml
+          sha256sum .github/workflows/nvidia-pi-readonly.lock.yml
+
+      - name: Upload compiled lock
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gh-aw-nvidia-poc-current-callable-lock
+          path: .github/workflows/nvidia-pi-readonly.lock.yml
+          if-no-files-found: error
+          retention-days: 3
