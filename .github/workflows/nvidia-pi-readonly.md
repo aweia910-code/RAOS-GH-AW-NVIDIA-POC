@@ -4,7 +4,7 @@ on:
   workflow_call:
     secrets:
       NVIDIA_API_KEY:
-        required: true
+        required: false
 
 permissions:
   contents: read
