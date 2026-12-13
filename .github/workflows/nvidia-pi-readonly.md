@@ -15,6 +15,7 @@ engine:
   bare: true
   env:
     CODEX_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+    OPENAI_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
     OPENAI_BASE_URL: https://integrate.api.nvidia.com/v1
   config: |
     {
