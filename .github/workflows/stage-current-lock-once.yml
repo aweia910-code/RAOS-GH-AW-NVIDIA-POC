@@ -1,0 +1,45 @@
+name: Stage current hardened lock for review (one-time)
+on:
+  push:
+    branches:
+      - poc/readonly-safety-hardening-20261213
+
+permissions: {}
+
+jobs:
+  stage-lock:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout isolated POC branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the exact successful hardened compile artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gh-aw-nvidia-poc-current-hardened-lock
+          run-id: 49119928111
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: .staging-lock
+
+      - name: Verify SHA-256, replace inert review copy, remove temporary helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          lock=".staging-lock/nvidia-pi-readonly.lock.yml"
+          target="review-artifacts/nvidia-pi-readonly.lock.yml"
+          test -s "$lock"
+          actual="$(sha256sum "$lock" | awk '{print $1}')"
+          expected="17ef5f3d6c169878690bdab5809f66d936a13d6bb77a6b6a56a9eda4a9b7dd15"
+          test "$actual" = "$expected"
+          install -D "$lock" "$target"
+          rm -rf .staging-lock
+          git rm -- .github/workflows/compile-current-lock-once.yml .github/workflows/stage-current-lock-once.yml
+          git add -f "$target"
+          git diff --cached --name-only | grep -Fx "$target"
+          git diff --cached --name-only | grep -Fx ".github/workflows/compile-current-lock-once.yml"
+          git diff --cached --name-only | grep -Fx ".github/workflows/stage-current-lock-once.yml"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Update verified GH-AW NVIDIA lock for security review"
+          git push origin HEAD:refs/heads/poc/readonly-safety-hardening-20261213
