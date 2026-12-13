@@ -1,0 +1,26 @@
+name: One-time NVIDIA API key presence check
+on:
+  push:
+    branches:
+      - poc/readonly-safety-hardening-20261213
+    paths:
+      - ".github/workflows/check-nvidia-key-once.yml"
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check presence only; never print the secret
+        shell: bash
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: |
+          set +x
+          if [ -n "${NVIDIA_API_KEY:-}" ]; then
+            echo "NVIDIA_API_KEY_PRESENT=true"
+          else
+            echo "NVIDIA_API_KEY_PRESENT=false"
+          fi
