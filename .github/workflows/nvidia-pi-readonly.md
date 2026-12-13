@@ -7,6 +7,8 @@ permissions:
 
 engine:
   id: pi
+  version: "1.6.1"
+  cooldown: 3
   model: nvidia/stepfun-ai/step-5-preview
   model-provider: openai
   model-catalog: false
@@ -23,6 +25,9 @@ engine:
         "contextWindow": 1000000,
         "maxTokens": 4096
       },
+      "mcp": {
+        "exposure": "hidden"
+      },
       "settings": {
         "defaultTools": ["read"]
       }
@@ -32,9 +37,13 @@ network:
   allowed: [defaults, integrate.api.nvidia.com]
 
 tools:
+  github: false
   bash: false
   edit: false
   cli-proxy: false
+
+safe-outputs:
+  create-issue: false
 
 max-turns: 3
 max-tool-calls: 1
@@ -46,7 +55,7 @@ max-ai-credits: 5
 You are executing a tightly bounded compatibility test. The repository contains only synthetic data.
 
 1. Use the native `read` tool exactly once to read `fixtures/sample.md`.
-2. Do not use shell, command execution, edit, write, network, or any other tool.
+2. Do not use shell, command execution, edit, write, network, MCP, or any other tool.
 3. Do not guess or infer the fixture values before reading the file.
 4. After the read succeeds, return the exact values in this format:
 
