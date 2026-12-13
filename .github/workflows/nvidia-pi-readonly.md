@@ -28,7 +28,12 @@ engine:
         "maxTokens": 4096
       },
       "mcp": {
-        "exposure": "hidden"
+        "exposure": "hidden",
+        "toolExposure": {
+          "safeoutputs": {
+            "noop": "direct"
+          }
+        }
       },
       "settings": {
         "defaultTools": ["read"]
@@ -55,14 +60,16 @@ safe-outputs:
   create-issue: false
   report-issues: false
   report-failure-as-issue: false
-  noop: false
+  noop:
+    max: 1
+    report-as-issue: false
   report-missing-tool: false
   report-missing-data: false
   report-incomplete: false
   threat-detection: false
 
 max-turns: 3
-max-tool-calls: 1
+max-tool-calls: 2
 max-ai-credits: 5
 ---
 
@@ -71,13 +78,15 @@ max-ai-credits: 5
 You are executing a tightly bounded compatibility test. The repository contains only synthetic data.
 
 1. Use the native `read` tool exactly once to read `fixtures/sample.md`.
-2. Do not use shell, command execution, edit, write, network, MCP, or any other tool.
+2. Do not use shell, command execution, edit, write, network, GitHub repository MCP tools, or any other tool beyond the explicitly permitted native read and terminal noop safe-output.
 3. Do not guess or infer the fixture values before reading the file.
-4. After the read succeeds, return the exact values in this format:
+4. After the read succeeds, record the exact values in this format:
 
 - Sentinel: ...
 - Project code: ...
 - Check value: ...
 - Tool evidence: state that the native read tool was used.
 
-If the read tool is unavailable or the file cannot be read, report the failure explicitly. Do not attempt a workaround.
+5. Then call the built-in `noop` safe-output tool exactly once with a concise completion message confirming that the synthetic fixture was read successfully and no repository action was needed. This is the required terminal completion signal; it is not a GitHub MCP repository tool call and must not modify the repository.
+
+If the read tool is unavailable or the file cannot be read, report the failure explicitly using the required incomplete diagnostic. Do not attempt a workaround.
