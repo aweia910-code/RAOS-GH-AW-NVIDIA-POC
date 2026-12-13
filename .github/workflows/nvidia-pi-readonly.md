@@ -43,7 +43,7 @@ tools:
     mode: local
     toolsets: [repos]
     allowed: [get_file_contents]
-    allowed-repos: current
+    allowed-repos: ${{ github.repository }}
     min-integrity: approved
     read-only: true
     github-token: ${{ secrets.GITHUB_TOKEN }}
