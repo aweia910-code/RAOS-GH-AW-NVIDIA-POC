@@ -2,11 +2,14 @@ name: Compile GH-AW NVIDIA POC
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - experiment/read-only-review-step5-20261214
+    paths:
+      - .github/workflows/compile-gh-aw-poc.yml
 
 permissions:
-  contents: write
-  actions: write
-  workflows: write
+  contents: read
 
 jobs:
   compile:
@@ -48,66 +51,3 @@ jobs:
           path: .github/workflows/nvidia-pi-readonly.lock.yml
           if-no-files-found: error
           retention-days: 3
-
-      - name: Commit compiled lock and mirror to this experiment branch
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
-        env:
-          EXPECTED_BRANCH: experiment/read-only-review-step5-20261214
-        with:
-          github-token: ${{ github.token }}
-          script: |
-            const fs = require('fs');
-            const expectedBranch = process.env.EXPECTED_BRANCH;
-            if (context.ref !== `refs/heads/${expectedBranch}`) {
-              throw new Error(`Refusing write outside ${expectedBranch}: ${context.ref}`);
-            }
-            const paths = [
-              '.github/workflows/nvidia-pi-readonly.lock.yml',
-              'review-artifacts/nvidia-pi-readonly.lock.yml'
-            ];
-            for (const path of paths) {
-              const content = fs.readFileSync(path, 'utf8');
-              const current = await github.rest.repos.getContent({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                path,
-                ref: expectedBranch
-              });
-              if (Array.isArray(current.data) || !current.data.sha) {
-                throw new Error(`Expected an existing file at ${path}`);
-              }
-              const currentText = Buffer.from(current.data.content, 'base64').toString('utf8');
-              if (currentText === content) {
-                core.info(`No change required for ${path}`);
-                continue;
-              }
-              const result = await github.rest.repos.createOrUpdateFileContents({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                path,
-                message: `Compile isolated Step-5 review workflow: ${path}`,
-                content: Buffer.from(content, 'utf8').toString('base64'),
-                sha: current.data.sha,
-                branch: expectedBranch
-              });
-              core.info(`Updated ${path}; commit=${result.data.commit.sha}`);
-            }
-
-      - name: Dispatch exactly one isolated Step-5 review run
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
-        env:
-          EXPECTED_BRANCH: experiment/read-only-review-step5-20261214
-        with:
-          github-token: ${{ github.token }}
-          script: |
-            const expectedBranch = process.env.EXPECTED_BRANCH;
-            if (context.ref !== `refs/heads/${expectedBranch}`) {
-              throw new Error(`Refusing dispatch outside ${expectedBranch}: ${context.ref}`);
-            }
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: 'nvidia-pi-readonly.lock.yml',
-              ref: expectedBranch
-            });
-            core.info(`Dispatched one read-only Step-5 review run on ${expectedBranch}`);
