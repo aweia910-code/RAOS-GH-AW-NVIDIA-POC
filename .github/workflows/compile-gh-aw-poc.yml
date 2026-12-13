@@ -26,6 +26,12 @@ jobs:
       - name: Checkout selected POC branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
+      - name: Test deterministic review-result validator
+        run: |
+          set -euo pipefail
+          node --version
+          node --test tests/validate-review-result.test.cjs
+
       - name: Install pinned gh-aw compiler
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,6 +49,38 @@ jobs:
           gh aw compile
           test -s .github/workflows/nvidia-pi-readonly.lock.yml
           sha256sum .github/workflows/nvidia-pi-readonly.lock.yml
+
+      - name: Verify compiled no-GitHub-MCP boundary and manual-only trigger
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("node:fs");
+          const lock = fs.readFileSync(".github/workflows/nvidia-pi-readonly.lock.yml", "utf8");
+          const manifestLine = lock.split(/\r?\n/).find((line) => line.startsWith("# gh-aw-manifest: "));
+          if (!manifestLine) throw new Error("compiled lock has no gh-aw manifest");
+          const manifest = JSON.parse(manifestLine.slice("# gh-aw-manifest: ".length));
+          const servers = manifest.mcp_servers || [];
+          const names = servers.map((server) => server.name);
+          if (JSON.stringify(names) !== JSON.stringify(["safeoutputs"])) {
+            throw new Error("expected only safeoutputs MCP server; found " + JSON.stringify(names));
+          }
+          if (JSON.stringify(servers[0].tools) !== JSON.stringify(["noop"])) {
+            throw new Error("safeoutputs must expose only noop");
+          }
+          if ((manifest.containers || []).some((item) => String(item.image || "").includes("github-mcp-server"))) {
+            throw new Error("GitHub MCP container remains in compiled lock");
+          }
+          if (!lock.includes("node scripts/validate-review-result.cjs") ||
+              !lock.includes("review_result.json") || !lock.includes("validation.json")) {
+            throw new Error("deterministic review-result post-processing is missing");
+          }
+          const trigger = lock.match(/^on:\s*\r?\n((?:[ \t].*\r?\n)*)/m);
+          if (!trigger || !/^\s+workflow_dispatch:/m.test(trigger[1]) || /^\s+push:/m.test(trigger[1])) {
+            throw new Error("NVIDIA workflow must remain workflow_dispatch-only");
+          }
+          console.log("COMPILED_LOCK_BOUNDARY=PASS");
+          console.log("MCP_SERVERS=" + names.join(","));
+          NODE
 
       - name: Upload compiled lock for independent verification
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -1,11 +1,8 @@
 ---
+# Manual-only while validating the deterministic post-processing path.
+# Updating the generated lock must not trigger an NVIDIA inference run.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - experiment/read-only-review-step5-20261214
-    paths:
-      - .github/workflows/nvidia-pi-readonly.lock.yml
 
 permissions:
   contents: read
@@ -52,6 +49,7 @@ tools:
   bash: false
   edit: false
   cli-proxy: false
+  github: false
 
 safe-outputs:
   create-issue: false
@@ -64,6 +62,21 @@ safe-outputs:
   report-missing-data: false
   report-incomplete: false
   threat-detection: false
+
+post-steps:
+  - name: Extract and validate RAOS review JSON
+    if: always()
+    run: node scripts/validate-review-result.cjs
+  - name: Upload normalized RAOS review result
+    if: always()
+    uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+    with:
+      name: review-result
+      path: |
+        ${{ runner.temp }}/raos-review-result/review_result.json
+        ${{ runner.temp }}/raos-review-result/validation.json
+      if-no-files-found: warn
+      retention-days: 7
 
 max-turns: 6
 max-tool-calls: 4
@@ -85,7 +98,7 @@ This is an isolated evaluation against synthetic fixtures only. It is not a prod
 4. Do not claim that tests were executed. This is a static review only.
 5. Compare the implementation with the specification and tests. Report only confirmed, actionable behavior defects. Do not invent findings or report style preferences.
 6. Use exact source line numbers from the file read. Do not infer line numbers.
-7. Return one JSON object only, with this schema:
+7. Return one raw JSON object only, with this schema:
    - `schema_version`: string, exactly `raos-review-v1`
    - `decision`: `FINDINGS`, `NO_FINDINGS`, or `INCOMPLETE`
    - `summary`: short string
@@ -93,7 +106,11 @@ This is an isolated evaluation against synthetic fixtures only. It is not a prod
    - `tests_reviewed`: array of test function names
    - `false_positive_check`: short string describing why each reported finding is a real contract violation and not a style preference
    - `limitations`: array of strings
+   - The complete assistant message containing the JSON must consist solely of that object: no Markdown fences, headings, explanation, or surrounding prose.
 8. If any required read fails or the evidence is insufficient, set `decision` to `INCOMPLETE`, do not guess, and explain the gap in `limitations`.
-9. After producing the JSON review, call the built-in terminal `noop` safe-output exactly once with a concise completion message. This is only a completion signal and must not modify the repository.
+9. After emitting the JSON message, call the built-in terminal `noop` safe-output exactly once with a concise completion message. This is only a completion signal and must not modify the repository.
+10. Do not send an additional prose summary after the `noop` call.
 
 The only permitted file reads are the three listed above. The only permitted terminal action is the single `noop` completion signal.
+
+The agent remains limited to three native read calls and one `noop` completion signal. A deterministic host post-step reads the completed Pi session transcript, extracts exactly one review payload, validates it against the committed JSON Schema, and emits `review_result.json` plus a validation sidecar. This post-step does not grant the agent additional tools or repository access.
