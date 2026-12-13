@@ -41,7 +41,7 @@ network:
 tools:
   github:
     mode: local
-    toolsets: []
+    toolsets: [repos]
     allowed: []
     read-only: true
     github-token: ${{ secrets.GITHUB_TOKEN }}
