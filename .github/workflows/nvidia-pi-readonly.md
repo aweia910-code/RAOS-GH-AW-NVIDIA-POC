@@ -15,7 +15,6 @@ engine:
   bare: true
   env:
     CODEX_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-    OPENAI_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
     OPENAI_BASE_URL: https://integrate.api.nvidia.com/v1
   config: |
     {
@@ -42,20 +41,6 @@ tools:
   bash: false
   edit: false
   cli-proxy: false
-
-safe-outputs:
-  create-issue: false
-  report-issues: false
-  report-failure-as-issue: false
-  report-failed-jobs: false
-  report-missing-tool:
-    create-issue: false
-  report-missing-data:
-    create-issue: false
-  report-incomplete: false
-  noop:
-    report-as-issue: false
-  threat-detection: false
 
 max-turns: 3
 max-tool-calls: 1
