@@ -1,10 +1,6 @@
 ---
 on:
   workflow_dispatch:
-  workflow_call:
-    secrets:
-      NVIDIA_API_KEY:
-        required: false
 
 permissions:
   contents: read
