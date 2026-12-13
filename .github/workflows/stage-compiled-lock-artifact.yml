@@ -1,4 +1,4 @@
-name: Stage compiled GH-AW lock artifact (one-time retry)
+name: Stage compiled GH-AW lock for inert review (one-time)
 on:
   push:
     branches:
@@ -24,12 +24,12 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: .staging-lock
 
-      - name: Verify and commit the exact generated lock; remove this helper
+      - name: Verify and commit inert review copy; remove this helper
         shell: bash
         run: |
           set -euo pipefail
           lock=".staging-lock/nvidia-pi-readonly.lock.yml"
-          target=".github/workflows/nvidia-pi-readonly.lock.yml"
+          target="review-artifacts/nvidia-pi-readonly.lock.yml"
           test -s "$lock"
           actual="$(sha256sum "$lock" | awk '{print $1}')"
           expected="e33eccecd4d54dfca638ceada8c74b639cddb28d0548857c34ffaa604de452d2"
@@ -40,5 +40,5 @@ jobs:
           git add -f "$target"
           git diff --cached --name-only | grep -Fx "$target"
           git diff --cached --name-only | grep -Fx ".github/workflows/stage-compiled-lock-artifact.yml"
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Add verified GH-AW NVIDIA compiled lock"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Add verified GH-AW NVIDIA lock for review"
           git push origin HEAD:refs/heads/poc/readonly-safety-hardening-20261213
