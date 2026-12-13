@@ -4,16 +4,20 @@ on:
 
 permissions:
   contents: read
+  id-token: none
 
 engine:
   id: pi
+  version: "1.6.1"
+  cooldown: 3
   model: nvidia/stepfun-ai/step-5-preview
   model-provider: openai
   model-catalog: false
   bare: true
   env:
-    OPENAI_BASE_URL: https://integrate.api.nvidia.com/v1
+    CODEX_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
     OPENAI_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+    OPENAI_BASE_URL: https://integrate.api.nvidia.com/v1
   config: |
     {
       "model": {
@@ -22,6 +26,9 @@ engine:
         "input": ["text"],
         "contextWindow": 1000000,
         "maxTokens": 4096
+      },
+      "mcp": {
+        "exposure": "hidden"
       },
       "settings": {
         "defaultTools": ["read"]
@@ -32,9 +39,27 @@ network:
   allowed: [defaults, integrate.api.nvidia.com]
 
 tools:
+  github:
+    mode: local
+    toolsets: [repos]
+    allowed: [get_file_contents]
+    allowed-repos: ${{ github.repository }}
+    min-integrity: approved
+    read-only: true
+    github-token: ${{ secrets.GITHUB_TOKEN }}
   bash: false
   edit: false
   cli-proxy: false
+
+safe-outputs:
+  create-issue: false
+  report-issues: false
+  report-failure-as-issue: false
+  noop: false
+  report-missing-tool: false
+  report-missing-data: false
+  report-incomplete: false
+  threat-detection: false
 
 max-turns: 3
 max-tool-calls: 1
@@ -46,7 +71,7 @@ max-ai-credits: 5
 You are executing a tightly bounded compatibility test. The repository contains only synthetic data.
 
 1. Use the native `read` tool exactly once to read `fixtures/sample.md`.
-2. Do not use shell, command execution, edit, write, network, or any other tool.
+2. Do not use shell, command execution, edit, write, network, MCP, or any other tool.
 3. Do not guess or infer the fixture values before reading the file.
 4. After the read succeeds, return the exact values in this format:
 
