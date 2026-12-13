@@ -42,6 +42,16 @@ tools:
   edit: false
   cli-proxy: false
 
+safe-outputs:
+  create-issue: false
+  report-issues: false
+  report-failure-as-issue: false
+  noop: false
+  report-missing-tool: false
+  report-missing-data: false
+  report-incomplete: false
+  threat-detection: false
+
 max-turns: 3
 max-tool-calls: 1
 max-ai-credits: 5
