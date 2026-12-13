@@ -6,6 +6,7 @@ on:
 permissions:
   contents: write
   actions: write
+  workflows: write
 
 jobs:
   compile:
@@ -39,6 +40,14 @@ jobs:
           gh aw compile
           test -s .github/workflows/nvidia-pi-readonly.lock.yml
           sha256sum .github/workflows/nvidia-pi-readonly.lock.yml
+
+      - name: Upload compiled lock for independent verification
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gh-aw-nvidia-review-compiled-lock
+          path: .github/workflows/nvidia-pi-readonly.lock.yml
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Commit compiled lock and mirror to this experiment branch
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
@@ -83,14 +92,6 @@ jobs:
               });
               core.info(`Updated ${path}; commit=${result.data.commit.sha}`);
             }
-
-      - name: Upload compiled lock for independent verification
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: gh-aw-nvidia-review-compiled-lock
-          path: .github/workflows/nvidia-pi-readonly.lock.yml
-          if-no-files-found: error
-          retention-days: 3
 
       - name: Dispatch exactly one isolated Step-5 review run
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
