@@ -1,4 +1,4 @@
-name: One-time call of hardened Pi POC
+name: One-time call of hardened Pi POC (preflight retry)
 on:
   push:
     branches:
