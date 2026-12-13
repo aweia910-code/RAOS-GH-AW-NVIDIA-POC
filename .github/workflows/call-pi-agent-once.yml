@@ -1,0 +1,20 @@
+name: One-time call of hardened Pi POC
+on:
+  push:
+    branches:
+      - poc/readonly-safety-hardening-20261213
+    paths:
+      - ".github/workflows/call-pi-agent-once.yml"
+
+permissions: {}
+
+jobs:
+  run-agent:
+    uses: ./.github/workflows/nvidia-pi-readonly.lock.yml
+    permissions:
+      actions: read
+      contents: read
+      checks: read
+      id-token: write
+    secrets:
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
