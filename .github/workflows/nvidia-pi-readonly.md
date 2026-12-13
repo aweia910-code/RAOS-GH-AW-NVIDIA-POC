@@ -1,6 +1,11 @@
 ---
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - experiment/read-only-review-step5-20261214
+    paths:
+      - .github/workflows/nvidia-pi-readonly.lock.yml
 
 permissions:
   contents: read
