@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout selected POC branch
+      - name: Checkout POC source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Install pinned gh-aw compiler
@@ -23,29 +23,19 @@ jobs:
           gh extension install github/gh-aw --pin v1.4.8
           gh extension list
 
-      - name: Compile all GH-AW POC workflows
+      - name: Compile the Pi workflow
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gh aw compile
           test -s .github/workflows/nvidia-pi-readonly.lock.yml
-          test -s .github/workflows/nvidia-review-readonly.lock.yml
           sha256sum .github/workflows/nvidia-pi-readonly.lock.yml
-          sha256sum .github/workflows/nvidia-review-readonly.lock.yml
 
-      - name: Upload compiled NVIDIA read-only POC lock
+      - name: Upload compiled lock file for review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: gh-aw-nvidia-poc-compiled-lock
           path: .github/workflows/nvidia-pi-readonly.lock.yml
-          if-no-files-found: error
-          retention-days: 3
-
-      - name: Upload compiled NVIDIA review lock
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: gh-aw-nvidia-review-compiled-lock
-          path: .github/workflows/nvidia-review-readonly.lock.yml
           if-no-files-found: error
           retention-days: 3
