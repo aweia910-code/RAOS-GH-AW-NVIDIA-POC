@@ -4,6 +4,7 @@ on:
 
 permissions:
   contents: read
+  id-token: none
 
 engine:
   id: pi
@@ -38,9 +39,6 @@ network:
   allowed: [defaults, integrate.api.nvidia.com]
 
 tools:
-  github:
-    mode: local
-    toolsets: [repos]
   bash: false
   edit: false
   cli-proxy: false
