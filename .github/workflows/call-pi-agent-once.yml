@@ -9,7 +9,29 @@ on:
 permissions: {}
 
 jobs:
+  precheck:
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      nvidia_key_present: ${{ steps.check.outputs.present }}
+    steps:
+      - name: Check NVIDIA_API_KEY presence without exposing its value
+        id: check
+        shell: bash
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: |
+          if [ -n "$NVIDIA_API_KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "NVIDIA_API_KEY_PRESENT=true"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "NVIDIA_API_KEY_PRESENT=false"
+          fi
+
   run-agent:
+    needs: precheck
+    if: needs.precheck.outputs.nvidia_key_present == 'true'
     uses: ./.github/workflows/nvidia-pi-readonly.lock.yml
     permissions:
       actions: read
