@@ -1,0 +1,58 @@
+---
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+engine:
+  id: pi
+  model: nvidia/stepfun-ai/step-5-preview
+  model-provider: openai
+  model-catalog: false
+  bare: true
+  env:
+    OPENAI_BASE_URL: https://integrate.api.nvidia.com/v1
+    OPENAI_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+  config: |
+    {
+      "model": {
+        "api": "openai-completions",
+        "reasoning": true,
+        "input": ["text"],
+        "contextWindow": 1000000,
+        "maxTokens": 4096
+      },
+      "settings": {
+        "defaultTools": ["read"]
+      }
+    }
+
+network:
+  allowed: [defaults, integrate.api.nvidia.com]
+
+tools:
+  bash: false
+  edit: false
+  cli-proxy: false
+
+max-turns: 3
+max-tool-calls: 1
+max-ai-credits: 5
+---
+
+# GH-AW NVIDIA read-only tool-call test
+
+You are executing a tightly bounded compatibility test. The repository contains only synthetic data.
+
+1. Use the native `read` tool exactly once to read `fixtures/sample.md`.
+2. Do not use shell, command execution, edit, write, network, or any other tool.
+3. Do not guess or infer the fixture values before reading the file.
+4. After the read succeeds, return the exact values in this format:
+
+- Sentinel: ...
+- Project code: ...
+- Check value: ...
+- Tool evidence: state that the native read tool was used.
+
+If the read tool is unavailable or the file cannot be read, report the failure explicitly. Do not attempt a workaround.
