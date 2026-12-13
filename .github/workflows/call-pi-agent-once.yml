@@ -32,7 +32,7 @@ jobs:
   run-agent:
     needs: precheck
     if: needs.precheck.outputs.nvidia_key_present == 'true'
-    uses: ./.github/workflows/nvidia-pi-readonly.lock.yml
+    uses: aweia910-code/RAOS-GH-AW-NVIDIA-POC/.github/workflows/nvidia-pi-readonly.lock.yml@22d8f946f975a7c20d48067737baa0e28659c58d
     permissions:
       actions: read
       contents: read
