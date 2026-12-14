@@ -9,6 +9,7 @@ on:
     paths:
       - .github/workflows/compile-gh-aw-poc.yml
       - .github/workflows/nvidia-pi-readonly.md
+      - .github/workflows/nvidia-pi-readonly.lock.yml
       - scripts/validate-review-result.cjs
       - schemas/raos-review-v1.schema.json
       - tests/validate-review-result.test.cjs
@@ -88,6 +89,7 @@ jobs:
           gh extension list
 
       - name: Compile the synthetic review workflow
+        id: compile_lock
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -97,15 +99,25 @@ jobs:
           test -s .github/workflows/nvidia-pi-readonly.lock.yml
           compiled_lock_sha="$(sha256sum .github/workflows/nvidia-pi-readonly.lock.yml | cut -d ' ' -f1)"
           printf 'COMMITTED_LOCK_SHA256=%s\\nCOMPILED_LOCK_SHA256=%s\\n' "$committed_lock_sha" "$compiled_lock_sha"
-          test "$committed_lock_sha" = "$compiled_lock_sha"
-          echo "COMMITTED_LOCK_MATCH=PASS"
+          if [ "$committed_lock_sha" = "$compiled_lock_sha" ]; then
+            echo "lock_matches=true" >> "$GITHUB_OUTPUT"
+            echo "COMMITTED_LOCK_MATCH=PASS"
+          else
+            echo "lock_matches=false" >> "$GITHUB_OUTPUT"
+            echo "COMMITTED_LOCK_MATCH=FAIL"
+          fi
 
       - name: Verify compiled no-GitHub-MCP boundary and manual-only trigger
+        env:
+          LOCK_MATCHES: ${{ steps.compile_lock.outputs.lock_matches }}
         run: |
           set -euo pipefail
           node <<'NODE'
           const fs = require("node:fs");
           const lock = fs.readFileSync(".github/workflows/nvidia-pi-readonly.lock.yml", "utf8");
+          if (process.env.LOCK_MATCHES !== "true") {
+            throw new Error("committed lock is stale; compiled lock artifact is uploaded for update");
+          }
           const manifestLine = lock.split(/\r?\n/).find((line) => line.startsWith("# gh-aw-manifest: "));
           if (!manifestLine) throw new Error("compiled lock has no gh-aw manifest");
           const manifest = JSON.parse(manifestLine.slice("# gh-aw-manifest: ".length));
@@ -133,6 +145,7 @@ jobs:
           NODE
 
       - name: Upload compiled lock for independent verification
+        if: always() && steps.compile_lock.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: gh-aw-nvidia-review-compiled-lock

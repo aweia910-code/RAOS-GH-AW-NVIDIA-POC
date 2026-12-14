@@ -103,17 +103,21 @@ function validateToolProtocol(events) {
   if (toolName(noop.event) !== "mcp__safeoutputs__noop" || typeof toolInput(noop.event).message !== "string" || !toolInput(noop.event).message.trim()) throw new Error("tool protocol: final call must be noop with a message");
   const completions = events.filter(function (e) { return e.type === "tool.execution_complete"; });
   if (completions.length !== 4) throw new Error("tool protocol: expected 4 completions, found " + completions.length);
+  let noopCompletionIndex = -1;
   starts.forEach(function (start) {
     const id = start.event.data && (start.event.data.toolCallId || start.event.data.id);
-    const c = completions.find(function (e) { return e.toolCallId === id; });
+    const completionIndex = events.findIndex(function (e) { return e.type === "tool.execution_complete" && e.toolCallId === id; });
+    const c = completionIndex >= 0 ? events[completionIndex] : null;
     const cd = c && isObject(c.data) ? c.data : {};
     const noopOK = c && (c.success === true || cd.success === true);
-    const ok = c && c.isError !== true && (toolName(start.event) === "mcp__safeoutputs__noop" ? noopOK : Object.prototype.hasOwnProperty.call(c, "result"));
+    const isNoop = toolName(start.event) === "mcp__safeoutputs__noop";
+    const ok = c && c.isError !== true && (isNoop ? noopOK : Object.prototype.hasOwnProperty.call(c, "result"));
     if (!ok) throw new Error("tool protocol: call '" + (id || "unknown") + "' did not complete successfully");
+    if (isNoop) noopCompletionIndex = completionIndex;
   });
   const lastRead = events.reduce(function (last, e, i) { return e.type === "tool.execution_complete" && e.toolName === "read" ? i : last; }, -1);
   if (lastRead < 0 || noop.index <= lastRead) throw new Error("tool protocol: noop must follow all three reads");
-  return { callNames: starts.map(function (x) { return toolName(x.event); }), lastReadCompletionIndex: lastRead, noopStartIndex: noop.index, noopSucceeded: true };
+  return { callNames: starts.map(function (x) { return toolName(x.event); }), lastReadCompletionIndex: lastRead, noopStartIndex: noop.index, noopCompletionIndex: noopCompletionIndex, noopSucceeded: true };
 }
 
 function extractReviewFromEvents(events) {
@@ -132,11 +136,12 @@ function extractReviewFromEvents(events) {
   });
   if (candidates.length !== 1) throw new Error("expected one review JSON payload before noop; found " + candidates.length);
   const c = candidates[0];
-  if (c.index <= protocol.lastReadCompletionIndex || c.index >= protocol.noopStartIndex) throw new Error("review JSON must be after reads and before noop");
+  if (c.index <= protocol.lastReadCompletionIndex) throw new Error("review JSON must be after all reads");
+  const reviewMessageAfterNoop = c.index > protocol.noopCompletionIndex;
   let review;
   try { review = JSON.parse(c.json); } catch (e) { throw new Error("review JSON is malformed: " + e.message); }
   if (!isObject(review)) throw new Error("review JSON must be one object");
-  return { review: review, eventIndex: c.index, extractionMode: c.mode, sourceMessageJsonOnly: c.raw, protocol: protocol };
+  return { review: review, eventIndex: c.index, extractionMode: c.mode, sourceMessageJsonOnly: c.raw, reviewMessageAfterNoop: reviewMessageAfterNoop, protocol: protocol };
 }
 
 function sha256(bytes) { return crypto.createHash("sha256").update(bytes).digest("hex"); }
@@ -165,15 +170,19 @@ function main(argv) {
     if (errors.length === 0) errors.push.apply(errors, validateReviewSemantics(extracted.review));
     if (errors.length) throw new Error("schema/semantic validation failed:\n- " + errors.join("\n- "));
     fs.writeFileSync(resultPath, JSON.stringify(extracted.review, null, 2) + "\n");
+    const notes = [];
+    if (!extracted.sourceMessageJsonOnly) notes.push("Model wrapped JSON in Markdown/prose; deterministic extraction emitted a normalized JSON-only artifact.");
+    if (!extracted.reviewMessageAfterNoop) notes.push("Legacy ordering: review JSON preceded noop; accepted because noop still followed all reads.");
     const report = {
       schema_version: "raos-review-validation-v1", status: "PASS",
       source_session_sha256: sha256(sessionBytes), schema_sha256: sha256(schemaBytes),
       source_event_index: extracted.eventIndex, extraction_mode: extracted.extractionMode,
       source_message_was_raw_json_only: extracted.sourceMessageJsonOnly,
-      tool_protocol: { status: "PASS", calls: extracted.protocol.callNames, github_mcp_tool_calls: 0, noop_succeeded: extracted.protocol.noopSucceeded },
+      review_message_after_noop: extracted.reviewMessageAfterNoop,
+      tool_protocol: { status: "PASS", calls: extracted.protocol.callNames, github_mcp_tool_calls: 0, noop_succeeded: extracted.protocol.noopSucceeded, noop_completion_event_index: extracted.protocol.noopCompletionIndex },
       finding_count: extracted.review.findings.length, tests_reviewed_count: extracted.review.tests_reviewed.length,
       output: "review_result.json",
-      notes: extracted.sourceMessageJsonOnly ? [] : ["Model wrapped JSON in Markdown/prose; deterministic extraction emitted a normalized JSON-only artifact."]
+      notes: notes
     };
     fs.writeFileSync(validationPath, JSON.stringify(report, null, 2) + "\n");
     console.log("REVIEW_RESULT_VALIDATION=PASS");

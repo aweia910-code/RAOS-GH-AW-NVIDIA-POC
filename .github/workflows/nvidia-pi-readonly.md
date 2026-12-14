@@ -108,8 +108,8 @@ This is an isolated evaluation against synthetic fixtures only. It is not a prod
    - `limitations`: array of strings
    - The complete assistant message containing the JSON must consist solely of that object: no Markdown fences, headings, explanation, or surrounding prose.
 8. If any required read fails or the evidence is insufficient, set `decision` to `INCOMPLETE`, do not guess, and explain the gap in `limitations`.
-9. After emitting the JSON message, call the built-in terminal `noop` safe-output exactly once with a concise completion message. This is only a completion signal and must not modify the repository.
-10. Do not send an additional prose summary after the `noop` call.
+9. Before sending your final assistant message, call the built-in terminal `noop` safe-output exactly once with a concise completion message. This must be the final tool call; do not make any other tool calls after it. The review is not complete until this `noop` call succeeds.
+10. After the `noop` call succeeds, send exactly one final assistant message consisting solely of the raw JSON object defined above. Do not use Markdown fences, headings, explanations, or surrounding prose.
 
 The only permitted file reads are the three listed above. The only permitted terminal action is the single `noop` completion signal.
 

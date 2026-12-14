@@ -76,11 +76,30 @@ test("extracts one fenced JSON payload and validates the tool protocol", () => {
   assert.equal(result.extractionMode, "json-fence");
   assert.equal(result.sourceMessageJsonOnly, false);
   assert.equal(result.protocol.noopSucceeded, true);
+  assert.equal(result.reviewMessageAfterNoop, false);
   assert.deepEqual(result.protocol.callNames, [
     "read", "read", "read", "mcp__safeoutputs__noop"
   ]);
   assert.deepEqual(validateAgainstSchema(result.review, schema), []);
   assert.deepEqual(validateReviewSemantics(result.review), []);
+});
+
+test("accepts a final raw JSON message after the terminal noop", () => {
+  const events = makeEvents(JSON.stringify(validReview));
+  const assistantIndex = events.findIndex((event) => event.type === "assistant.message");
+  const [assistant] = events.splice(assistantIndex, 1);
+  events.push(assistant);
+  const result = extractReviewFromEvents(events);
+  assert.deepEqual(result.review, validReview);
+  assert.equal(result.extractionMode, "raw-json");
+  assert.equal(result.reviewMessageAfterNoop, true);
+  assert.equal(result.protocol.noopSucceeded, true);
+});
+
+test("rejects a missing terminal noop call", () => {
+  const events = makeEvents();
+  events.splice(events.length - 2, 2);
+  assert.throws(() => extractReviewFromEvents(events), /expected exactly 4 tool calls .* found 3/);
 });
 
 test("accepts a raw JSON-only assistant message", () => {
