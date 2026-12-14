@@ -7,8 +7,13 @@ on:
       - experiment/read-only-review-step5-20261214
     paths:
       - .github/workflows/compile-gh-aw-poc.yml
+      - .github/workflows/nvidia-pi-readonly.md
+      - scripts/validate-review-result.cjs
+      - schemas/raos-review-v1.schema.json
+      - tests/validate-review-result.test.cjs
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -31,6 +36,46 @@ jobs:
           set -euo pipefail
           node --version
           node --test tests/validate-review-result.test.cjs
+
+      - name: Download historical Step-5 agent transcript for offline replay
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: agent
+          run-id: 49162792672
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/step5-agent-artifact
+
+      - name: Replay deterministic validator against captured Step-5 session
+        run: |
+          set -euo pipefail
+          SESSION="${RUNNER_TEMP}/step5-agent-artifact/agent-session.jsonl"
+          OUT="${RUNNER_TEMP}/step5-replay"
+          test -s "$SESSION"
+          node scripts/validate-review-result.cjs --session "$SESSION" --out-dir "$OUT"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const review = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/step5-replay/review_result.json", "utf8"));
+          const validation = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/step5-replay/validation.json", "utf8"));
+          if (validation.status !== "PASS") throw new Error("historical replay did not pass");
+          if (review.schema_version !== "raos-review-v1" || review.decision !== "FINDINGS") throw new Error("unexpected review decision");
+          if (review.findings.length !== 2 || validation.finding_count !== 2) throw new Error("expected exactly two findings");
+          if (validation.tool_protocol.status !== "PASS" || validation.tool_protocol.github_mcp_tool_calls !== 0 || validation.tool_protocol.noop_succeeded !== true) throw new Error("tool protocol evidence is incomplete");
+          const ids = review.findings.map((item) => item.id).sort();
+          if (JSON.stringify(ids) !== JSON.stringify(["F1", "F2"])) throw new Error("unexpected finding IDs");
+          console.log("HISTORICAL_STEP5_REPLAY=PASS");
+          console.log("FINDINGS=" + review.findings.length);
+          console.log("TOOL_PROTOCOL=PASS; GITHUB_MCP_CALLS=0; NOOP=SUCCESS");
+          NODE
+
+      - name: Upload offline replay validation evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: step5-offline-replay-validation
+          path: |
+            ${{ runner.temp }}/step5-replay/review_result.json
+            ${{ runner.temp }}/step5-replay/validation.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Install pinned gh-aw compiler
         env:
