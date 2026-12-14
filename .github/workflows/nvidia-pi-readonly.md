@@ -1,14 +1,10 @@
 ---
 # Manual-only while validating the deterministic post-processing path.
 # Updating the generated lock must not trigger an NVIDIA inference run.
-# TEMPORARY: one-time final acceptance run, removed immediately after completion.
+# Manual-only while validating the deterministic post-processing path.
+# Updating the generated lock must not trigger an NVIDIA inference run.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - experiment/read-only-review-step5-20261214
-    paths:
-      - .github/workflows/nvidia-pi-readonly.lock.yml
 
 permissions:
   contents: read

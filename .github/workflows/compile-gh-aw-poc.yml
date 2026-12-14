@@ -120,23 +120,8 @@ jobs:
             throw new Error("deterministic review-result post-processing is missing");
           }
           const trigger = lock.match(/^on:\s*\r?\n((?:[ \t].*\r?\n)*)/m);
-          if (!trigger || !/^\s+workflow_dispatch:/m.test(trigger[1])) {
-            throw new Error("NVIDIA workflow must retain workflow_dispatch");
-          }
-          const eventNames = Array.from(trigger[1].matchAll(/^  ([a-z_]+):/gm)).map((match) => match[1]).sort();
-          const eventMode = JSON.stringify(eventNames);
-          if (eventMode === JSON.stringify(["workflow_dispatch"])) {
-            console.log("TRIGGER_MODE=MANUAL_ONLY");
-          } else if (eventMode === JSON.stringify(["push", "workflow_dispatch"])) {
-            const pushBlock = trigger[1].split(/^  push:\s*$/m)[1] || "";
-            const bullets = pushBlock.split(/\r?\n/).map((line) => line.match(/^\s+-\s+(.+)$/)).filter(Boolean).map((match) => match[1]);
-            if (!pushBlock.includes("    branches:") || !pushBlock.includes("    paths:") ||
-                JSON.stringify(bullets) !== JSON.stringify(["experiment/read-only-review-step5-20261214", ".github/workflows/nvidia-pi-readonly.lock.yml"])) {
-              throw new Error("temporary push trigger must be restricted to the exact experiment branch and lock path");
-            }
-            console.log("TRIGGER_MODE=ONE_TIME_EXACT_BRANCH_LOCK_PUSH");
-          } else {
-            throw new Error("unexpected workflow trigger set: " + eventMode);
+          if (!trigger || !/^\s+workflow_dispatch:/m.test(trigger[1]) || /^\s+push:/m.test(trigger[1])) {
+            throw new Error("NVIDIA workflow must remain workflow_dispatch-only");
           }
           console.log("COMPILED_LOCK_BOUNDARY=PASS");
           console.log("MCP_SERVERS=" + names.join(","));
