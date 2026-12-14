@@ -1,8 +1,6 @@
 ---
 # Manual-only while validating the deterministic post-processing path.
 # Updating the generated lock must not trigger an NVIDIA inference run.
-# Manual-only while validating the deterministic post-processing path.
-# Updating the generated lock must not trigger an NVIDIA inference run.
 on:
   workflow_dispatch:
 

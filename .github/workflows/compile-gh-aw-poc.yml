@@ -91,9 +91,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          committed_lock_sha="$(sha256sum .github/workflows/nvidia-pi-readonly.lock.yml | cut -d ' ' -f1)"
           gh aw compile
           test -s .github/workflows/nvidia-pi-readonly.lock.yml
-          sha256sum .github/workflows/nvidia-pi-readonly.lock.yml
+          compiled_lock_sha="$(sha256sum .github/workflows/nvidia-pi-readonly.lock.yml | cut -d ' ' -f1)"
+          printf 'COMMITTED_LOCK_SHA256=%s\\nCOMPILED_LOCK_SHA256=%s\\n' "$committed_lock_sha" "$compiled_lock_sha"
+          test "$committed_lock_sha" = "$compiled_lock_sha"
+          echo "COMMITTED_LOCK_MATCH=PASS"
 
       - name: Verify compiled no-GitHub-MCP boundary and manual-only trigger
         run: |
