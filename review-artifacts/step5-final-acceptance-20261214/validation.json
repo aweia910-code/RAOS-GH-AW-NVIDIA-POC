@@ -1,0 +1,26 @@
+{
+  "schema_version": "raos-review-validation-v1",
+  "status": "PASS",
+  "source_session_sha256": "3b5cc04382ff60f82cbc9f2204ef88c754badc2d61c82dd1be75c12d7b56825b",
+  "schema_sha256": "9b16119e7139e98819488cdfd560b47b22e6a74a4719de7457796e61894b1205",
+  "source_event_index": 14,
+  "extraction_mode": "raw-json",
+  "source_message_was_raw_json_only": true,
+  "review_message_after_noop": true,
+  "tool_protocol": {
+    "status": "PASS",
+    "calls": [
+      "read",
+      "read",
+      "read",
+      "mcp__safeoutputs__noop"
+    ],
+    "github_mcp_tool_calls": 0,
+    "noop_succeeded": true,
+    "noop_completion_event_index": 13
+  },
+  "finding_count": 2,
+  "tests_reviewed_count": 7,
+  "output": "review_result.json",
+  "notes": []
+}

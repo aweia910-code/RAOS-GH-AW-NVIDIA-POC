@@ -1,0 +1,45 @@
+{
+  "schema_version": "raos-review-v1",
+  "decision": "FINDINGS",
+  "summary": "Two confirmed contract violations in fixtures/review/src/checkout.py: negative amounts are not rejected with ValueError, and the domestic free-shipping threshold uses a strict inequality so the exact 5000-cent boundary is charged shipping.",
+  "findings": [
+    {
+      "id": "discount-negative-returns-zero",
+      "severity": "HIGH",
+      "file": "fixtures/review/src/checkout.py",
+      "line": 7,
+      "title": "Negative amount_cents returns 0 instead of raising ValueError",
+      "evidence": "`if amount_cents < 0: return 0`",
+      "expected": "discount_cents(-1, 'gold') raises ValueError (spec: negative amounts are invalid and MUST raise ValueError; test_negative_amount_is_rejected at tests/test_checkout.py:20-22)",
+      "actual": "discount_cents(-1, 'gold') returns 0 with no exception",
+      "related_test": "test_negative_amount_is_rejected",
+      "confidence": "high"
+    },
+    {
+      "id": "shipping-boundary-off-by-one",
+      "severity": "HIGH",
+      "file": "fixtures/review/src/checkout.py",
+      "line": 16,
+      "title": "Free-shipping threshold excludes the exact 5000-cent boundary",
+      "evidence": "`if amount_cents > 5000: return 0`",
+      "expected": "shipping_cost_cents(5000, 'domestic') returns 0 (spec: domestic orders with amount_cents >= 5000 receive free shipping; test_domestic_free_shipping_includes_exact_threshold at tests/test_checkout.py:25-26)",
+      "actual": "shipping_cost_cents(5000, 'domestic') falls through to `return 799` and charges 799 cents",
+      "related_test": "test_domestic_free_shipping_includes_exact_threshold",
+      "confidence": "high"
+    }
+  ],
+  "tests_reviewed": [
+    "test_gold_discount_is_ten_percent",
+    "test_silver_discount_rounds_down_to_whole_cents",
+    "test_unknown_tier_has_no_discount",
+    "test_negative_amount_is_rejected",
+    "test_domestic_free_shipping_includes_exact_threshold",
+    "test_domestic_shipping_below_threshold_is_paid",
+    "test_international_shipping_is_fixed"
+  ],
+  "false_positive_check": "Both findings are direct contract violations, not style preferences: each contradicts an explicit MUST/>= clause in fixtures/review/spec.md and is asserted by a named test that fails against the current code (test_negative_amount_is_rejected expects ValueError but line 7 returns 0; test_domestic_free_shipping_includes_exact_threshold expects 0 at the exact boundary but line 16 compares strictly greater than 5000).",
+  "limitations": [
+    "Static review only; tests were not executed. Findings are derived from source-vs-spec comparison confirmed by test assertions.",
+    "Only the three permitted files were read; no other code, configuration, or history was examined."
+  ]
+}
