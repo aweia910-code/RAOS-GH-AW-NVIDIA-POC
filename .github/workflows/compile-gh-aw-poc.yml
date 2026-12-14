@@ -1,6 +1,4 @@
 name: Compile GH-AW NVIDIA POC
-# One-time Step-5 acceptance dispatch is guarded by an exact commit message and target branch.
-# Re-arm only for the final JSON-after-noop acceptance run.
 
 on:
   workflow_dispatch:
@@ -153,36 +151,3 @@ jobs:
           path: .github/workflows/nvidia-pi-readonly.lock.yml
           if-no-files-found: error
           retention-days: 3
-  dispatch_final_acceptance:
-    name: dispatch_final_acceptance
-    if: github.event_name == 'push' && github.ref == 'refs/heads/experiment/read-only-review-step5-20261214' && github.event.head_commit.message == 'RAOS-STEP5-FINAL-DISPATCH-ONCE'
-    needs: compile
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      actions: write
-      contents: read
-    steps:
-      - name: Dispatch exactly one final Step-5 acceptance run
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          github-token: ${{ github.token }}
-          script: |
-            const expectedBranch = "experiment/read-only-review-step5-20261214";
-            const expectedMessage = "RAOS-STEP5-FINAL-DISPATCH-ONCE";
-            if (context.eventName !== "push" ||
-                context.ref !== "refs/heads/" + expectedBranch ||
-                context.payload.head_commit?.message !== expectedMessage) {
-              core.setFailed("one-time dispatch guard rejected this event");
-              return;
-            }
-            const result = await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: "nvidia-pi-readonly.lock.yml",
-              ref: expectedBranch
-            });
-            core.info("STEP5_FINAL_WORKFLOW_DISPATCH_ACCEPTED");
-            core.info("TARGET_WORKFLOW=nvidia-pi-readonly.lock.yml");
-            core.info("TARGET_REF=" + expectedBranch);
-            core.info("API_STATUS=" + result.status);
