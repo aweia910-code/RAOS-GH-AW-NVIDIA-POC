@@ -1,5 +1,6 @@
 name: Compile GH-AW NVIDIA POC
 # One-time Step-5 acceptance dispatch is guarded by an exact commit message and target branch.
+# Re-arm only for the final JSON-after-noop acceptance run.
 
 on:
   workflow_dispatch:
